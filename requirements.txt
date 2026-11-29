@@ -1,0 +1,9 @@
+fastapi>=0.115
+uvicorn[standard]>=0.30
+pydantic>=2.7
+pyyaml>=6.0
+sqlglot>=26.0          # SQL parsing for guardrails and back-translation
+httpx>=0.27            # Ollama client
+anthropic>=2.12        # only needed for the Claude provider
+python-dotenv>=1.0     # optional: loads .env
+pytest>=8.0            # tests

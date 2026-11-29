@@ -1,0 +1,139 @@
+{
+  "provider": "offline",
+  "model": "none",
+  "k": 3,
+  "results": [
+    {
+      "label": "offline compiler",
+      "n": 20,
+      "correct": 15,
+      "wrong": 0,
+      "abstained": 5,
+      "accuracy": 0.75,
+      "precision": 1.0,
+      "seconds": 0.5,
+      "rows": [
+        {
+          "q": "What was total revenue in 2025?",
+          "status": "correct",
+          "confidence": "single reading",
+          "s": 0.0
+        },
+        {
+          "q": "How many active members do we have?",
+          "status": "correct",
+          "confidence": "single reading",
+          "s": 0.0
+        },
+        {
+          "q": "Revenue by city in Q1 2026",
+          "status": "correct",
+          "confidence": "single reading",
+          "s": 0.0
+        },
+        {
+          "q": "Monthly new members in 2025",
+          "status": "correct",
+          "confidence": "single reading",
+          "s": 0.0
+        },
+        {
+          "q": "Churn rate by plan",
+          "status": "correct",
+          "confidence": "single reading",
+          "s": 0.0
+        },
+        {
+          "q": "Which acquisition channel has the lowest churn rate?",
+          "status": "correct",
+          "confidence": "single reading",
+          "s": 0.0
+        },
+        {
+          "q": "Top 5 trainers by bookings",
+          "status": "correct",
+          "confidence": "single reading",
+          "s": 0.0
+        },
+        {
+          "q": "No-show rate by hour of day",
+          "status": "correct",
+          "confidence": "single reading",
+          "s": 0.1
+        },
+        {
+          "q": "MRR by city",
+          "status": "correct",
+          "confidence": "single reading",
+          "s": 0.0
+        },
+        {
+          "q": "Personal training revenue by plan in 2026",
+          "status": "correct",
+          "confidence": "single reading",
+          "s": 0.0
+        },
+        {
+          "q": "Yoga bookings by month in 2026",
+          "status": "correct",
+          "confidence": "single reading",
+          "s": 0.0
+        },
+        {
+          "q": "How many women joined in January 2026?",
+          "status": "correct",
+          "confidence": "single reading",
+          "s": 0.0
+        },
+        {
+          "q": "Refunded amount by month in 2025",
+          "status": "correct",
+          "confidence": "single reading",
+          "s": 0.0
+        },
+        {
+          "q": "Visits per member by gym",
+          "status": "correct",
+          "confidence": "single reading",
+          "s": 0.0
+        },
+        {
+          "q": "Which gym had the most check-ins in May 2026?",
+          "status": "correct",
+          "confidence": "single reading",
+          "s": 0.0
+        },
+        {
+          "q": "Total revenue in 2026 excluding Austin",
+          "status": "abstained",
+          "confidence": "-",
+          "s": 0.0
+        },
+        {
+          "q": "Total revenue and total check-ins for each gym",
+          "status": "abstained",
+          "confidence": "-",
+          "s": 0.0
+        },
+        {
+          "q": "How many members have never booked a class?",
+          "status": "abstained",
+          "confidence": "-",
+          "s": 0.0
+        },
+        {
+          "q": "How many classes did each trainer teach in 2025?",
+          "status": "abstained",
+          "confidence": "-",
+          "s": 0.0
+        },
+        {
+          "q": "What share of 2025 revenue came from personal training, in percent?",
+          "status": "abstained",
+          "confidence": "-",
+          "s": 0.0
+        }
+      ]
+    }
+  ]
+}

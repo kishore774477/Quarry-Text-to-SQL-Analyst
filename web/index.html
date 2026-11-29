@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quarry · Text-to-SQL Analyst</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 3 29 10v12L16 29 3 22V10z' fill='%232a78d6'/><path d='M16 9l7 4v6l-7 4-7-4v-6z' fill='white' opacity='.9'/></svg>">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 29 10v12L16 29 3 22V10z" fill="var(--accent)"/><path d="M16 9l7 4v6l-7 4-7-4v-6z" fill="var(--surface-1)" opacity=".92"/></svg>
+    <div>
+      <div class="brand-name">Quarry</div>
+      <div class="brand-sub">Text-to-SQL analyst that shows its work</div>
+    </div>
+  </div>
+  <div class="dataset" id="dataset"></div>
+  <div class="top-actions">
+    <button class="ghost" id="modelBtn" title="Tables, metrics and joins">Data model</button>
+    <button class="ghost icon" id="themeBtn" title="Toggle theme" aria-label="Toggle theme">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="side">
+    <section class="card ask">
+      <label for="q" class="eyebrow">Ask a question about the business</label>
+      <textarea id="q" rows="3" placeholder="e.g. Revenue by gym last quarter"></textarea>
+      <div class="engine">
+        <div class="eyebrow">Engine</div>
+        <div class="seg" id="providers" role="radiogroup"></div>
+        <div class="k-row" id="kRow">
+          <label for="k">Candidates per question</label>
+          <select id="k"><option>2</option><option selected>3</option><option>4</option></select>
+        </div>
+        <p class="hint" id="providerHint"></p>
+      </div>
+      <button class="primary" id="askBtn">Ask <kbd>Ctrl ↵</kbd></button>
+    </section>
+
+    <section class="card">
+      <div class="eyebrow">Try these</div>
+      <div id="examples"></div>
+    </section>
+
+    <section class="card">
+      <div class="eyebrow">History</div>
+      <ul id="history" class="history"><li class="muted">Nothing yet.</li></ul>
+    </section>
+  </aside>
+
+  <main class="main" id="main">
+    <section id="welcome" class="card welcome">
+      <h1>Ask in plain English. Get the SQL, the answer, and the evidence.</h1>
+      <p class="lede">Most text-to-SQL tools hand you one query and hope it is right. Quarry produces several
+        independent candidates, runs every one in a read-only sandbox, and lets their <em>results</em> vote.</p>
+      <ol class="pipeline">
+        <li><b>Semantic compiler</b><span>Builds SQL from the metrics contract, with no LLM. Abstains when unsure.</span></li>
+        <li><b>LLM candidates</b><span>Optional. Two to four drafts, each written with a different strategy.</span></li>
+        <li><b>Guardrails</b><span>Read-only AST check, schema check, PII masking, fan-out and metric-contract checks.</span></li>
+        <li><b>Repair loop</b><span>Errors and contract violations go back to the model, up to two times.</span></li>
+        <li><b>Execution consensus</b><span>Candidates that return the same result are grouped; the largest group wins.</span></li>
+        <li><b>Back-translation</b><span>The winning SQL is explained in English from its own syntax tree.</span></li>
+      </ol>
+      <p class="muted small">Pick an example on the left to start.</p>
+    </section>
+
+    <section id="loading" class="card loading hidden" aria-live="polite">
+      <div class="q-title" id="loadingQ"></div>
+      <ol class="steps" id="steps"></ol>
+    </section>
+
+    <section id="result" class="hidden"></section>
+  </main>
+</div>
+
+<div class="drawer hidden" id="drawer" role="dialog" aria-modal="true" aria-label="Data model">
+  <div class="drawer-panel">
+    <div class="drawer-head">
+      <h2>Data model</h2>
+      <button class="ghost icon" id="drawerClose" aria-label="Close">✕</button>
+    </div>
+    <div id="drawerBody"></div>
+  </div>
+</div>
+
+<div class="tooltip hidden" id="tooltip"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>

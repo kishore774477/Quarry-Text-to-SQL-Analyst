@@ -1,0 +1,79 @@
+# Gold questions for the evaluation. The gold SQL is hand-written and independent of the
+# compiler. An answer counts as correct when its result agrees with the gold result
+# (same rows and values; column names and order are ignored).
+- q: What was total revenue in 2025?
+  sql: SELECT SUM(amount) FROM payments WHERE status = 'paid' AND paid_on BETWEEN '2025-01-01' AND '2025-12-31'
+- q: How many active members do we have?
+  sql: SELECT COUNT(*) FROM members WHERE cancelled_on IS NULL
+- q: Revenue by city in Q1 2026
+  sql: |
+    SELECT l.city, SUM(p.amount) FROM payments p JOIN members m ON m.member_id = p.member_id
+    JOIN locations l ON l.location_id = m.location_id
+    WHERE p.status = 'paid' AND p.paid_on >= '2026-01-01' AND p.paid_on < '2026-04-01' GROUP BY l.city
+- q: Monthly new members in 2025
+  sql: SELECT substr(joined_on, 1, 7), COUNT(*) FROM members WHERE joined_on LIKE '2025-%' GROUP BY 1
+- q: Churn rate by plan
+  sql: |
+    SELECT p.name, ROUND(100.0 * SUM(m.cancelled_on IS NOT NULL) / COUNT(*), 1)
+    FROM members m JOIN plans p ON p.plan_id = m.plan_id GROUP BY p.name
+- q: Which acquisition channel has the lowest churn rate?
+  sql: |
+    SELECT acquisition_channel FROM members GROUP BY 1
+    ORDER BY 1.0 * SUM(cancelled_on IS NOT NULL) / COUNT(*) LIMIT 1
+  match: first_cell
+- q: Top 5 trainers by bookings
+  sql: |
+    SELECT t.name, COUNT(*) AS n FROM bookings b JOIN classes c ON c.class_id = b.class_id
+    JOIN trainers t ON t.trainer_id = c.trainer_id GROUP BY t.name ORDER BY n DESC LIMIT 5
+- q: No-show rate by hour of day
+  sql: |
+    SELECT CAST(strftime('%H', c.starts_at) AS INTEGER), ROUND(100.0 * (1 - AVG(b.attended)), 1)
+    FROM bookings b JOIN classes c ON c.class_id = b.class_id GROUP BY 1
+- q: MRR by city
+  sql: |
+    SELECT l.city, SUM(p.monthly_price) FROM members m JOIN plans p ON p.plan_id = m.plan_id
+    JOIN locations l ON l.location_id = m.location_id WHERE m.cancelled_on IS NULL GROUP BY l.city
+- q: Personal training revenue by plan in 2026
+  sql: |
+    SELECT pl.name, SUM(p.amount) FROM payments p JOIN members m ON m.member_id = p.member_id
+    JOIN plans pl ON pl.plan_id = m.plan_id
+    WHERE p.status = 'paid' AND p.kind = 'personal_training' AND p.paid_on >= '2026-01-01' GROUP BY pl.name
+- q: Yoga bookings by month in 2026
+  sql: |
+    SELECT substr(c.starts_at, 1, 7), COUNT(*) FROM bookings b JOIN classes c ON c.class_id = b.class_id
+    WHERE c.class_type = 'Yoga' AND c.starts_at >= '2026-01-01' GROUP BY 1
+- q: How many women joined in January 2026?
+  sql: SELECT COUNT(*) FROM members WHERE gender = 'F' AND joined_on BETWEEN '2026-01-01' AND '2026-01-31'
+- q: Refunded amount by month in 2025
+  sql: SELECT substr(paid_on, 1, 7), SUM(amount) FROM payments WHERE status = 'refunded' AND paid_on LIKE '2025-%' GROUP BY 1
+- q: Visits per member by gym
+  sql: |
+    SELECT l.name, ROUND(1.0 * COUNT(*) / COUNT(DISTINCT c.member_id), 1)
+    FROM checkins c JOIN locations l ON l.location_id = c.location_id GROUP BY l.name
+- q: Which gym had the most check-ins in May 2026?
+  sql: |
+    SELECT l.name FROM checkins c JOIN locations l ON l.location_id = c.location_id
+    WHERE c.checked_in_at >= '2026-05-01' AND c.checked_in_at < '2026-06-01'
+    GROUP BY l.name ORDER BY COUNT(*) DESC LIMIT 1
+  match: first_cell
+- q: Total revenue in 2026 excluding Austin
+  sql: |
+    SELECT SUM(p.amount) FROM payments p JOIN members m ON m.member_id = p.member_id
+    JOIN locations l ON l.location_id = m.location_id
+    WHERE p.status = 'paid' AND p.paid_on >= '2026-01-01' AND l.city <> 'Austin'
+- q: Total revenue and total check-ins for each gym
+  sql: |
+    WITH r AS (SELECT m.location_id, SUM(p.amount) AS revenue FROM payments p
+               JOIN members m ON m.member_id = p.member_id WHERE p.status = 'paid' GROUP BY 1),
+         c AS (SELECT location_id, COUNT(*) AS checkins FROM checkins GROUP BY 1)
+    SELECT l.name, r.revenue, c.checkins FROM locations l JOIN r USING (location_id) JOIN c USING (location_id)
+- q: How many members have never booked a class?
+  sql: SELECT COUNT(*) FROM members WHERE member_id NOT IN (SELECT member_id FROM bookings)
+- q: How many classes did each trainer teach in 2025?
+  sql: |
+    SELECT t.name, COUNT(*) FROM classes c JOIN trainers t ON t.trainer_id = c.trainer_id
+    WHERE c.starts_at >= '2025-01-01' AND c.starts_at < '2026-01-01' GROUP BY t.name
+- q: What share of 2025 revenue came from personal training, in percent?
+  sql: |
+    SELECT ROUND(100.0 * SUM(CASE WHEN kind = 'personal_training' THEN amount ELSE 0 END) / SUM(amount), 1)
+    FROM payments WHERE status = 'paid' AND paid_on LIKE '2025-%'

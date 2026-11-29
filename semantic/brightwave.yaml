@@ -1,0 +1,242 @@
+﻿# Quarry semantic layer for the Brightwave Fitness warehouse.
+#
+# This file is the "metrics contract": the one place where business terms are
+# defined. Quarry uses it three ways:
+#   1. The offline compiler turns questions into SQL from these definitions.
+#   2. LLM prompts include them as authoritative business rules.
+#   3. The metric-contract check flags any SQL (from any source) that computes
+#      a metric without its required filters, e.g. revenue that counts refunds.
+
+name: Brightwave Fitness
+description: A chain of six gyms in Austin, Denver, Chicago and Seattle. Members buy monthly plans,
+  check in at gyms, book group classes, and pay for subscriptions, personal training and merch.
+anchor_date: "2026-06-30"   # "today" for relative dates such as "last 3 months"
+
+tables:
+  locations: {kind: dimension, grain: one row per gym, description: Gyms. name is the gym name, city is its market.}
+  plans:     {kind: dimension, grain: one row per membership plan, description: "Membership plans: Basic, Plus, Premium, Student."}
+  members:   {kind: dimension, grain: one row per member, description: "Every member ever. cancelled_on is NULL while the membership is active."}
+  trainers:  {kind: dimension, grain: one row per trainer, description: Trainers and the gym they work at.}
+  classes:   {kind: dimension, grain: one row per scheduled class, description: "Group classes. starts_at is 'YYYY-MM-DD HH:MM:SS'."}
+  bookings:  {kind: fact, grain: one row per class booking, description: "attended is 1 if the member showed up, else 0."}
+  checkins:  {kind: fact, grain: one row per gym visit, description: "Gym visits. location_id is where the visit happened."}
+  payments:  {kind: fact, grain: one row per payment, description: "kind is subscription, personal_training or merch. status is paid, refunded or failed."}
+
+# Foreign keys, many-to-one, listed in order of preference when two paths exist.
+relationships:
+  - members.location_id  -> locations.location_id
+  - members.plan_id      -> plans.plan_id
+  - trainers.location_id -> locations.location_id
+  - classes.location_id  -> locations.location_id
+  - classes.trainer_id   -> trainers.trainer_id
+  - bookings.class_id    -> classes.class_id
+  - bookings.member_id   -> members.member_id
+  - checkins.location_id -> locations.location_id
+  - checkins.member_id   -> members.member_id
+  - payments.member_id   -> members.member_id
+
+pii:
+  members.email: mask
+  members.phone: mask
+
+metrics:
+  revenue:
+    label: Revenue
+    synonyms: [revenue, sales, income, earnings, money made, takings, turnover]
+    sql: SUM(payments.amount)
+    base: payments
+    time: payments.paid_on
+    filters: ["payments.status = 'paid'"]
+    format: currency
+    description: Money actually collected. Refunded and failed payments are excluded.
+    assumptions: ["Revenue is attributed to the member's home gym."]
+    contract:
+      column: payments.amount
+      aggregate: sum
+      # each pattern must fully match one top-level AND condition (table prefixes removed)
+      require: ["status = 'paid'", "'paid' = status", "status in \\('paid'\\)"]
+      message: "Revenue must only count payments with status = 'paid' (refunds and failed charges are not revenue)."
+
+  refunds:
+    label: Refunded amount
+    synonyms: [refunds, refunded, refund amount]
+    sql: SUM(payments.amount)
+    base: payments
+    time: payments.paid_on
+    filters: ["payments.status = 'refunded'"]
+    format: currency
+    description: Total value of refunded payments.
+
+  payments:
+    label: Payments
+    synonyms: [payments, transactions, charges]
+    sql: COUNT(*)
+    base: payments
+    time: payments.paid_on
+    format: count
+    description: Number of payment records of any status.
+
+  revenue_per_member:
+    label: Revenue per paying member
+    synonyms: [revenue per member, average revenue per member, arpu, arpm, spend per member, average spend]
+    sql: ROUND(SUM(payments.amount) / COUNT(DISTINCT payments.member_id), 2)
+    base: payments
+    time: payments.paid_on
+    filters: ["payments.status = 'paid'"]
+    format: currency
+    ratio: true
+    description: Paid revenue divided by the number of distinct members who paid.
+
+  new_members:
+    label: New members
+    synonyms: [new members, new signups, signups, sign-ups, sign ups, joiners, new joiners, joined, acquisitions, new customers]
+    sql: COUNT(*)
+    base: members
+    time: members.joined_on
+    format: count
+    description: Members counted on the day they joined.
+
+  members:
+    label: Members
+    synonyms: [members, customers, membership count, people]
+    sql: COUNT(*)
+    base: members
+    time: members.joined_on
+    format: count
+    description: All members, active or cancelled. With a time filter, members who joined in that period.
+
+  active_members:
+    label: Active members
+    synonyms: [active members, current members, active customers, active membership, active memberships]
+    sql: COUNT(*)
+    base: members
+    time: null
+    filters: ["members.cancelled_on IS NULL"]
+    format: count
+    description: Members whose membership is not cancelled as of the anchor date.
+    contract:
+      column: members.member_id
+      aggregate: count
+      require: ["cancelled_on is null"]
+      message: "Active members must exclude cancelled memberships (cancelled_on IS NULL)."
+
+  cancellations:
+    label: Cancellations
+    synonyms: [cancellations, cancelled members, churned members, cancels, members who cancelled, members lost, cancelled, canceled, churned]
+    sql: COUNT(*)
+    base: members
+    time: members.cancelled_on
+    filters: ["members.cancelled_on IS NOT NULL"]
+    format: count
+    description: Members counted on the day they cancelled.
+
+  churn_rate:
+    label: Churn rate (%)
+    synonyms: [churn rate, churn, attrition, attrition rate, cancellation rate]
+    sql: ROUND(100.0 * SUM(CASE WHEN members.cancelled_on IS NOT NULL THEN 1 ELSE 0 END) / COUNT(*), 1)
+    base: members
+    time: members.joined_on
+    format: percent
+    ratio: true
+    description: Share of members (in the group / joining cohort) who have cancelled.
+    assumptions: ["Churn rate is cohort-based: with a time filter, it is the share of members who joined in that period and later cancelled."]
+
+  mrr:
+    label: MRR
+    synonyms: [mrr, monthly recurring revenue, recurring revenue]
+    sql: SUM(plans.monthly_price)
+    base: members
+    time: null
+    filters: ["members.cancelled_on IS NULL"]
+    format: currency
+    description: Sum of plan prices over active members.
+    contract:
+      column: plans.monthly_price
+      aggregate: sum
+      require: ["cancelled_on is null"]
+      message: "MRR must only include active members (cancelled_on IS NULL)."
+
+  checkins:
+    label: Check-ins
+    synonyms: [check-ins, checkins, check ins, visits, gym visits, footfall, foot traffic, traffic]
+    sql: COUNT(*)
+    base: checkins
+    time: checkins.checked_in_at
+    format: count
+    description: Gym visits, counted at the gym where the visit happened.
+
+  visits_per_member:
+    label: Visits per member
+    synonyms: [visits per member, check-ins per member, checkins per member, average visits, avg visits]
+    sql: ROUND(1.0 * COUNT(*) / COUNT(DISTINCT checkins.member_id), 1)
+    base: checkins
+    time: checkins.checked_in_at
+    format: number
+    ratio: true
+    description: Check-ins divided by distinct members who checked in.
+
+  bookings:
+    label: Class bookings
+    synonyms: [bookings, class bookings, reservations, booked classes, booked]
+    sql: COUNT(*)
+    base: bookings
+    time: classes.starts_at
+    format: count
+    description: Class bookings, dated by when the class runs.
+
+  attendance_rate:
+    label: Attendance rate (%)
+    synonyms: [attendance rate, show rate, show-up rate, attendance]
+    sql: ROUND(100.0 * AVG(bookings.attended), 1)
+    base: bookings
+    time: classes.starts_at
+    format: percent
+    ratio: true
+    description: Share of bookings where the member showed up.
+
+  no_show_rate:
+    label: No-show rate (%)
+    synonyms: [no-show rate, no show rate, no-shows, no shows, noshow rate]
+    sql: ROUND(100.0 * (1 - AVG(bookings.attended)), 1)
+    base: bookings
+    time: classes.starts_at
+    format: percent
+    ratio: true
+    description: Share of bookings where the member did not show up.
+
+  classes_held:
+    label: Classes held
+    synonyms: [classes held, number of classes, classes run, sessions held, classes scheduled]
+    sql: COUNT(*)
+    base: classes
+    time: classes.starts_at
+    format: count
+    description: Scheduled group classes.
+
+  fill_rate:
+    label: Class fill rate (%)
+    synonyms: [fill rate, class fill rate, utilisation, utilization, occupancy, class occupancy]
+    sql: ROUND(100.0 * SUM((SELECT COUNT(*) FROM bookings AS b WHERE b.class_id = classes.class_id)) / SUM(classes.capacity), 1)
+    base: classes
+    time: classes.starts_at
+    format: percent
+    ratio: true
+    description: Bookings divided by class capacity. Bookings are counted per class first, so there is no join fan-out.
+
+dimensions:
+  location:   {column: locations.name, label: Gym, synonyms: [location, locations, gym, gyms, club, clubs, branch, branches, site, sites, studio, studios]}
+  city:       {column: locations.city, label: City, synonyms: [city, cities, market, markets]}
+  plan:       {column: plans.name, label: Plan, synonyms: [plan, plans, membership plan, membership plans, membership type, tier, tiers]}
+  channel:    {column: members.acquisition_channel, label: Channel, synonyms: [channel, channels, acquisition channel, acquisition channels, source, sources, marketing channel]}
+  gender:     {column: members.gender, label: Gender, synonyms: [gender, genders, sex]}
+  class_type: {column: classes.class_type, label: Class type, synonyms: [class type, class types, type of class, workout type, discipline, class, classes]}
+  trainer:    {column: trainers.name, label: Trainer, synonyms: [trainer, trainers, coach, coaches, instructor, instructors]}
+  payment_kind:   {column: payments.kind, label: Payment kind, synonyms: [payment kind, payment type, revenue stream, revenue streams, product line, kind]}
+  payment_status: {column: payments.status, label: Payment status, synonyms: [payment status, status]}
+  member:     {column: members.full_name, label: Member, synonyms: [member, members, customer, customers]}
+
+# Words in a question that select a value of a dimension.
+value_aliases:
+  members.gender: {F: [female, women, woman], M: [male, men, man], X: [non-binary, nonbinary]}
+  payments.kind: {personal_training: [personal training, pt sessions, pt], subscription: [subscription, subscriptions, membership fees], merch: [merch, merchandise]}
+  members.acquisition_channel: {google_ads: [google ads, google], walk_in: [walk-in, walk in, walk-ins, walkins], instagram: [instagram, insta], referral: [referral, referrals, referred], corporate: [corporate]}
